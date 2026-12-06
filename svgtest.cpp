@@ -138,8 +138,8 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
       {"red", Color(255, 0, 0)}, {"Red", Color(255, 0, 0)}, {"  blue ", Color(0, 0, 255)},
       {"cornflowerblue", Color(100, 149, 237)}, {"#f80", Color(255, 136, 0)}, {"#FF8800", Color(255, 136, 0)},
       {"#0a0b0c", Color(10, 11, 12)}, {"rgb(1, 2, 3)", Color(1, 2, 3)}, {"rgb(1,2,3)", Color(1, 2, 3)},
-      {"RGB(1 2 3)", Color(1, 2, 3)}, {"rgb(100%, 0%, 50%)", Color(255, 0, 127)},
-      {"rgba(10, 20, 30, 0.5)", Color(10, 20, 30, 127)}, {"none", Color::NONE},
+      {"RGB(1 2 3)", Color(1, 2, 3)}, {"rgb(100%, 0%, 50%)", Color(255, 0, 128)},
+      {"rgba(10, 20, 30, 0.5)", Color(10, 20, 30, 128)}, {"none", Color::NONE},
     };
     for(auto& c : cases) {
       Color res = parseColor(c.s);
