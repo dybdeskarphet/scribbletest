@@ -478,6 +478,8 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
     s = roundtrip("<rect x=\"0.1\" y=\"1e-9\" width=\"10.123456789\" height=\"1e6\"/>");
     check(s.find("e-") == std::string::npos && s.find("x=\"0.1\"") != std::string::npos
         && s.find("height=\"1000000\"") != std::string::npos, "number formatting: " + s);
+    s = roundtrip("<image width=\"10\" height=\"10\" xlink:href=\"missing.png\"/>");
+    check(s.find("href=\"missing.png\"") != std::string::npos, "href of <image> which failed to load preserved: " + s);
     // gradient attributes: stops inherited via href, spreadMethod (not supported for rendering, but should be kept)
     s = roundtrip("<linearGradient id=\"a\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient>"
         "<linearGradient id=\"b\" xlink:href=\"#a\" spreadMethod=\"reflect\"/>");
@@ -532,8 +534,8 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
         "<text></text><text x=\"1\"><tspan/></text><text><textPath xlink:href=\"#missing\">x</textPath></text>",
         "<svg width=\"0\" height=\"0\"><rect width=\"10\" height=\"10\"/></svg>",
         "<svg viewBox=\"0 0 0 0\"><rect width=\"10\" height=\"10\"/></svg>",
-        // not run: <image> that fails to load (undecodable data: URI or missing file) - division by zero in
-        //  Painter::drawImage() (src rect from empty image) and heap overflow reading texture in nanovg_sw
+        "<image width=\"10\" height=\"10\" xlink:href=\"data:image/png;base64,AAAA\"/>",  // undecodable
+        "<image width=\"10\" height=\"10\" xlink:href=\"missing.png\"/>",
         "<pattern id=\"p\" width=\"0\" height=\"0\"/><rect width=\"10\" height=\"10\" fill=\"url(#p)\"/>",
         "<rect width=\"10\" height=\"10\" stroke=\"black\" stroke-dasharray=\"0 0\"/>",
         "<rect width=\"10\" height=\"10\" stroke=\"black\" stroke-dasharray=\"-5 5\"/>",
