@@ -26,6 +26,8 @@ public:
   void runFileTests();  // document saving and external file changes - see filetest.cpp
   void runTextEditTests();  // ugui TextEdit - see textedittest.cpp
   void runStrokeTests();  // stroke builder - see strokebuildertest.cpp
+  // usvg: parsing, CSS, bounds, serialization, rendering (refs in <testPath>/usvg/) - see svgtest.cpp
+  void runUsvgTests(const std::string& testPath, bool updateRefs = false);
 
   // set by caller before runAll(): tests to run (all if empty); tests for which refs should be updated from
   //  output if they don't PASS (or all tests if updateAll)

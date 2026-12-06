@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="400">
+  <defs>
+    <linearGradient id="lin">  <!-- default: objectBoundingBox, x1=0 x2=1, horizontal -->
+      <stop offset="0" stop-color="red"/>
+      <stop offset="0.5" stop-color="yellow"/>
+      <stop offset="1" stop-color="blue"/>
+    </linearGradient>
+    <linearGradient id="linV" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000"/>
+      <stop offset="100%" stop-color="#fff"/>
+    </linearGradient>
+    <!-- userSpaceOnUse linear gradients are currently broken (see svgtest.cpp) -->
+    <linearGradient id="linOpacity">
+      <stop offset="0" stop-color="blue" stop-opacity="1"/>
+      <stop offset="1" stop-color="blue" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="linRev" x1="1" x2="0">  <!-- reversed direction -->
+      <stop offset="0" stop-color="red"/>
+      <stop offset="0.5" stop-color="yellow"/>
+      <stop offset="1" stop-color="blue"/>
+    </linearGradient>
+    <linearGradient id="linPad" x1="0.4" x2="0.6">
+      <stop offset="0" stop-color="#f80"/>
+      <stop offset="1" stop-color="#08f"/>
+    </linearGradient>
+    <!-- spreadMethod reflect and repeat are not supported -->
+    <radialGradient id="rad">  <!-- defaults: cx=cy=r=0.5 -->
+      <stop offset="0" stop-color="white"/>
+      <stop offset="1" stop-color="#c00"/>
+    </radialGradient>
+    <radialGradient id="radFocal" r="0.6">  <!-- focal point (fx, fy) is not supported -->
+      <stop offset="0" stop-color="white"/>
+      <stop offset="0.8" stop-color="#06c"/>
+      <stop offset="1" stop-color="#003"/>
+    </radialGradient>
+    <radialGradient id="radUser" gradientUnits="userSpaceOnUse" cx="450" cy="250" r="60">
+      <stop offset="0" stop-color="yellow"/>
+      <stop offset="1" stop-color="green"/>
+    </radialGradient>
+    <!-- stop colors from CSS-like style attribute; out-of-order offset is clamped to previous -->
+    <linearGradient id="linStyle">
+      <stop offset="0" style="stop-color: #f0f"/>
+      <stop offset="0.7" style="stop-color: #0ff; stop-opacity: 0.5"/>
+      <stop offset="0.3" stop-color="#ff0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="10" y="10" width="180" height="60" fill="url(#lin)"/>
+  <rect x="210" y="10" width="80" height="60" fill="url(#lin)"/>  <!-- bbox units: stretches to fit -->
+  <rect x="310" y="10" width="60" height="60" fill="url(#linV)"/>
+  <rect x="390" y="10" width="200" height="60" fill="url(#linRev)"/>
+
+  <rect x="10" y="130" width="180" height="30" fill="url(#linOpacity)" stroke="black"/>
+
+  <rect x="10" y="180" width="180" height="40" fill="url(#linPad)"/>
+
+  <circle cx="60" cy="290" r="50" fill="url(#rad)"/>
+  <ellipse cx="200" cy="290" rx="80" ry="50" fill="url(#radFocal)"/>
+  <rect x="290" y="240" width="100" height="100" fill="url(#rad)" stroke="url(#lin)" stroke-width="10"/>
+  <rect x="390" y="190" width="120" height="120" fill="url(#radUser)" fill-opacity="0.8"/>
+  <rect x="10" y="355" width="580" height="35" fill="url(#linStyle)"/>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">
+  <!-- basic shapes; default fill is black, default stroke none -->
+  <rect x="10" y="10" width="80" height="60"/>
+  <rect x="100" y="10" width="80" height="60" rx="15" fill="#4a90d9"/>
+  <rect x="190" y="10" width="80" height="60" rx="10" ry="25" fill="none" stroke="#d94a4a" stroke-width="4"/>
+  <rect x="280" y="10" width="80" height="60" ry="40" fill="#5cb85c"/>  <!-- rx from ry, clamped to half width -->
+  <circle cx="410" cy="40" r="30" fill="orange" stroke="black" stroke-width="2"/>
+  <ellipse cx="510" cy="40" rx="60" ry="25" fill="purple"/>
+
+  <line x1="10" y1="90" x2="190" y2="150" stroke="black" stroke-width="3"/>
+  <line x1="10" y1="150" x2="190" y2="90" stroke="blue"/>  <!-- default stroke-width 1 -->
+  <line x1="200" y1="90" x2="300" y2="150"/>  <!-- no stroke: invisible -->
+  <polyline points="200,150 220,90 240,150 260,90 280,150" fill="none" stroke="teal" stroke-width="4"/>
+  <polyline points="300 150 330 90 360 150"/>  <!-- polyline is filled (black) when fill not set -->
+  <polygon points="380,150 410,90 440,150 380,110 440,110" fill="gold" stroke="brown"/>
+  <polygon points="460,90 590,90 525,150" fill="none" stroke="black" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- path commands: absolute -->
+  <path d="M10 170 L60 170 H110 V220 L60 220 Z" fill="#ccc" stroke="black"/>
+  <path d="M130 220 C130 170 200 170 200 220 S270 270 270 220" fill="none" stroke="red" stroke-width="3"/>
+  <path d="M290 220 Q320 160 350 220 T410 220 T470 220" fill="none" stroke="green" stroke-width="3"/>
+  <path d="M490 220 A40 30 0 0 1 570 220 Z" fill="#9cf" stroke="navy"/>
+  <!-- path commands: relative, same shapes shifted down 80 -->
+  <path d="m10 250 l50 0 h50 v50 l-50 0 z" fill="#ccc" stroke="black"/>
+  <path d="m130 300 c0 -50 70 -50 70 0 s70 50 70 0" fill="none" stroke="red" stroke-width="3"/>
+  <path d="m290 300 q30 -60 60 0 t60 0 t60 0" fill="none" stroke="green" stroke-width="3"/>
+  <path d="m490 300 a40 30 0 0 1 80 0 z" fill="#9cf" stroke="navy"/>
+  <!-- compact syntax: implicit lineto after moveto, no separators before '-' or '.', exponents, repeated
+    command args, relative moveto after closepath (relative to subpath start) -->
+  <path d="M10,330 30,330 30,350-10e0,350z m30-0 20 0 0 20-20 0z m30 0h2e1v.2e2h-20z" fill="#e67"/>
+  <path d="M130 340 h20 20 20 v10 h-60 z M210 340 l10 10 10-10 10 10 10-10" fill="none" stroke="black"/>
+  <!-- S and T without preceding C / Q: first control point is current point -->
+  <path d="M300 380 S330 330 360 380 M380 380 T440 330" fill="none" stroke="blue" stroke-width="2"/>
+  <!-- arc flags: all four combinations, and out-of-range radii (scaled up) -->
+  <g fill="none" stroke-width="2">
+    <path d="M470 360 a20 20 0 0 0 30 0" stroke="red"/>
+    <path d="M470 360 a20 20 0 0 1 30 0" stroke="green"/>
+    <path d="M520 360 a20 20 0 1 0 30 0" stroke="blue"/>
+    <path d="M520 360 a20 20 0 1 1 30 0" stroke="orange"/>
+    <path d="M560 360 a1 1 0 0 0 30 0" stroke="black"/>
+  </g>
+</svg>

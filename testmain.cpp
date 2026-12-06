@@ -56,6 +56,10 @@ static int usage(const char* argv0)
       "  --no-textedit        don't run TextEdit tests\n"
       "  --strokes            run only stroke builder tests (flat pen outline geometry)\n"
       "  --no-strokes         don't run stroke builder tests\n"
+      "  --usvg               run only usvg tests (parsing, CSS, bounds, saving, rendering of SVG files in\n"
+      "                       <test folder>/usvg/ w/ refs <name>_ref.png); w/ --update=all, replace refs that\n"
+      "                       don't PASS\n"
+      "  --no-usvg            don't run usvg tests\n"
       "  --gl                 use GL renderer for app window (EGL surfaceless context, e.g. Mesa llvmpipe;\n"
       "                       set LIBGL_ALWAYS_SOFTWARE=1 to force llvmpipe); fails if GL is unavailable\n"
       "  --automation <path>  instead of running tests, run app (headless) driven by text commands read from\n"
@@ -125,6 +129,7 @@ int main(int argc, char* argv[])
   int fileTests = 1;  // same as redraw
   int textEditTests = 1;  // same as redraw
   int strokeTests = 1;  // same as redraw
+  int usvgTests = 1;  // same as redraw
   // line buffered so output isn't lost (e.g. if sanitizer exits early) and stays in order w/ stderr in logs
   setvbuf(stdout, NULL, _IOLBF, 0);
   if(argc > 1 && strcmp(argv[1], "--compare") == 0)
@@ -179,6 +184,10 @@ int main(int argc, char* argv[])
       strokeTests = 2;
     else if(arg == "--no-strokes")
       strokeTests = 0;
+    else if(arg == "--usvg")
+      usvgTests = 2;
+    else if(arg == "--no-usvg")
+      usvgTests = 0;
     else if(arg == "--gl")
       useGL = true;
     else if(arg == "--automation" && ii + 1 < argc)
@@ -267,7 +276,14 @@ int main(int argc, char* argv[])
     }
     else {
       bool defaultRun = onlyTests.empty() && updateTests.empty() && !updateAll && syncServer.empty();
-      if(strokeTests == 2) {
+      if(usvgTests == 2) {
+        ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);
+        test.runUsvgTests(testPath, updateAll);
+        printf("%s\n", test.resultStr.c_str());
+        if(test.nFailed > 0 || (strict && test.nMinor > 0)) res = 1;
+        redraw = serverTests = fileTests = textEditTests = strokeTests = 0;
+      }
+      else if(strokeTests == 2) {
         ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);
         test.runStrokeTests();
         printf("%s\n", test.resultStr.c_str());
@@ -329,6 +345,13 @@ int main(int argc, char* argv[])
         test.runStrokeTests();
         printf("%s\n", test.resultStr.c_str());
         if(test.nFailed > 0) res = 1;
+      }
+      if(usvgTests == 1 && strokeTests != 2 && textEditTests != 2 && fileTests != 2 && serverTests != 2
+          && redraw != 2 && defaultRun) {
+        ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);
+        test.runUsvgTests(testPath);
+        printf("%s\n", test.resultStr.c_str());
+        if(test.nFailed > 0 || (strict && test.nMinor > 0)) res = 1;
       }
       if(redraw == 2 || (redraw == 1 && defaultRun)) {
         ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="400">
+  <!-- default font family (first font loaded by app); text rendering differs w/ font version, so this test is
+    mostly checked loosely -->
+  <defs>
+    <path id="curve" d="M320 140 C380 60 480 60 560 140"/>
+  </defs>
+  <g font-size="20">
+    <text x="10" y="30">Plain text 0123</text>
+    <text x="10" y="60" font-size="30" fill="#c00">Larger, red</text>
+    <text x="10" y="90" font-size="14pt" fill="none" stroke="blue">14pt outline</text>
+    <text x="10" y="120" fill="#0a0" fill-opacity="0.5">Half <tspan fill="black">opaque</tspan></text>
+    <!-- tspan styling and positions -->
+    <text x="10" y="160">A<tspan fill="red" font-size="30">B</tspan>C<tspan dy="0" y="170">D</tspan>E</text>
+    <text x="150 170 190 210" y="160">WXYZ</text>
+    <text x="250" y="160 150 140 130">abcd</text>
+    <!-- text-anchor; tick marks show anchor position -->
+    <path d="M150 180 v60" stroke="#aaa"/>
+    <text x="150" y="195" text-anchor="start">start</text>
+    <text x="150" y="215" text-anchor="middle">middle</text>
+    <text x="150" y="235" text-anchor="end">end</text>
+    <g text-anchor="middle"><text x="150" y="255">inherited middle</text></g>
+    <!-- letter-spacing, font-weight (bold font may not be available: falls back), font-style -->
+    <text x="10" y="290" letter-spacing="4">spaced out</text>
+    <text x="200" y="290" font-weight="bold">bold</text>
+    <text x="300" y="290" font-style="italic">italic</text>
+    <!-- transformed text -->
+    <text x="0" y="0" transform="translate(420 200) rotate(-30)">rotated</text>
+    <text x="0" y="0" transform="translate(420 260) scale(2 1)">scaled</text>
+    <!-- text on path -->
+    <use xlink:href="#curve" fill="none" stroke="#ddd"/>
+    <text><textPath xlink:href="#curve">Text along a curved path</textPath></text>
+    <!-- whitespace is preserved as is (no collapsing as for xml:space="default") -->
+    <!-- entities and non-ASCII -->
+    <text x="10" y="360">&lt;tag&gt; &amp; &#xA9; &#233;t&#233;</text>
+    <text x="10" y="390" font-size="12">small 12px</text>
+  </g>
+</svg>
