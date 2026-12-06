@@ -246,6 +246,7 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
       {"M0 0 A1 1 0 0 1 20 0", {20, 0}, Rect::ltrb(0, -10, 20, 0)},  // radii too small: scaled up
       {"M0 0 A10 5 90 0 1 0 20", {0, 20}, Rect::ltrb(0, 0, 5, 20)},  // rotated ellipse
       {"M0 0 A0 10 0 0 1 20 0", {20, 0}, Rect::ltrb(0, 0, 20, 0)},  // zero radius: straight line
+      {"M5 5 A10 10 0 0 1 5 5", {5, 5}, Rect::ltrb(5, 5, 5, 5)},  // same endpoints: omitted
       // compact arc flags (as written by svgo and other minifiers)
       {"M0 0 A10 10 0 0120 0", {20, 0}, Rect::ltrb(0, -10, 20, 0)},
       {"M0 0 a10,10,0,0,1,20,0", {20, 0}, Rect::ltrb(0, -10, 20, 0)},
