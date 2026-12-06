@@ -528,8 +528,7 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
         "<linearGradient id=\"g1\" xlink:href=\"#g2\"/><linearGradient id=\"g2\" xlink:href=\"#g1\"/>"
           "<rect width=\"10\" height=\"10\" fill=\"url(#g1)\"/>",
         "<linearGradient id=\"g\"/><rect width=\"10\" height=\"10\" fill=\"url(#g)\"/>",  // no stops
-        // not run: <rect width="-10"> - debug build asserts in Transform2D::mapRect() (invalid Rect) from bounds()
-        "<rect width=\"0\" height=\"10\"/><circle r=\"-5\"/><ellipse rx=\"0\" ry=\"5\"/>",
+        "<rect width=\"-10\" height=\"10\"/><rect width=\"0\" height=\"10\"/><circle r=\"-5\"/><ellipse rx=\"0\" ry=\"5\"/>",
         "<polygon points=\"\"/><polyline points=\"1\"/><path d=\"\"/><path d=\"Z\"/><path d=\"L 10 10\"/>",
         "<text></text><text x=\"1\"><tspan/></text><text><textPath xlink:href=\"#missing\">x</textPath></text>",
         "<svg width=\"0\" height=\"0\"><rect width=\"10\" height=\"10\"/></svg>",
