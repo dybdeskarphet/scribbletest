@@ -18,6 +18,12 @@
       <stop offset="1" stop-color="blue" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="linRev" x1="1" x2="0" xlink:href="#lin"/>  <!-- stops from #lin; reversed direction -->
+    <linearGradient id="linTf" gradientTransform="rotate(90 0.5 0.5)" xlink:href="#lin"/>  <!-- in bbox units -->
+    <linearGradient id="linUserTf" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0"
+        gradientTransform="translate(520 180) rotate(45)">
+      <stop offset="0" stop-color="#000"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
     <linearGradient id="linPad" x1="0.4" x2="0.6">
       <stop offset="0" stop-color="#f80"/>
       <stop offset="1" stop-color="#08f"/>
@@ -54,6 +60,8 @@
   <rect x="10" y="130" width="180" height="30" fill="url(#linOpacity)" stroke="black"/>
 
   <rect x="10" y="180" width="180" height="40" fill="url(#linPad)"/>
+  <rect x="210" y="170" width="160" height="60" fill="url(#linTf)"/>  <!-- vertical: red at top, blue at bottom -->
+  <rect x="520" y="180" width="70" height="50" fill="url(#linUserTf)"/>  <!-- diagonal from top left corner -->
 
   <circle cx="60" cy="290" r="50" fill="url(#rad)"/>
   <ellipse cx="200" cy="290" rx="80" ry="50" fill="url(#radFocal)"/>
