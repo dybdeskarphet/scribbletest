@@ -250,6 +250,8 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
       // compact arc flags (as written by svgo and other minifiers)
       {"M0 0 A10 10 0 0120 0", {20, 0}, Rect::ltrb(0, -10, 20, 0)},
       {"M0 0 a10,10,0,0,1,20,0", {20, 0}, Rect::ltrb(0, -10, 20, 0)},
+      {"M0 0 a10 10 0 01 20 0 10 10 0 1 1-20 0", {0, 0}, Rect::ltrb(0, -10, 20, 10)},  // repeated args, '-' separator
+      {"M0 0 A10 10 0 1.5 20 0", {0, 0}, Rect::ltrb(0, 0, 0, 0)},  // invalid flag: error
     };
     for(auto& c : arcs) {
       SvgNode* node = first(fstring("<path d=\"%s\"/>", c.d));
