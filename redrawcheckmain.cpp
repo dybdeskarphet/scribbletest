@@ -5,7 +5,7 @@
 #include "redrawcheck.h"
 #include "application.h"
 #include "ugui/svggui_platform.h"
-#include "ulib/geom.h"
+#include "usvg/geom.h"
 #include "ulib/fileutil.h"
 #include "ulib/platformutil.h"
 #include <cstdlib>

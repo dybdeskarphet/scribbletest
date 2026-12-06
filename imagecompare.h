@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include "ulib/image.h"
+#include "usvg/image.h"
 
 // Fuzzy image comparison for render tests
 // Each pixel is compared to the same pixel in the other image; a pixel that differs by more than `tol` (max over

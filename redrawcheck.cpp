@@ -5,7 +5,7 @@
 #include "application.h"
 #include "ugui/svggui.h"
 #include "ugui/svggui_platform.h"
-#include "ulib/painter.h"
+#include "usvg/painter.h"
 #include "ulib/fileutil.h"
 #include "ulib/stringutil.h"
 #include "ulib/platformutil.h"

@@ -7,7 +7,7 @@
 
 #include "headless.h"
 #include "ugui/svggui_platform.h"
-#include "ulib/image.h"
+#include "usvg/image.h"
 #include "ulib/platformutil.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>

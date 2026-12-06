@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ulib/image.h"
+#include "usvg/image.h"
 
 // test-only API of the headless platform layer (headless.cpp)
 
