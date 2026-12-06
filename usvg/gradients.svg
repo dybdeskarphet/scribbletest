@@ -9,7 +9,10 @@
       <stop offset="0%" stop-color="#000"/>
       <stop offset="100%" stop-color="#fff"/>
     </linearGradient>
-    <!-- userSpaceOnUse linear gradients are currently broken (see svgtest.cpp) -->
+    <linearGradient id="linUser" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0">
+      <stop offset="0" stop-color="#0c0"/>
+      <stop offset="1" stop-color="#00c"/>
+    </linearGradient>
     <linearGradient id="linOpacity">
       <stop offset="0" stop-color="blue" stop-opacity="1"/>
       <stop offset="1" stop-color="blue" stop-opacity="0"/>
@@ -46,6 +49,8 @@
   <rect x="310" y="10" width="60" height="60" fill="url(#linV)"/>
   <rect x="390" y="10" width="200" height="60" fill="url(#linRev)"/>
 
+  <rect x="10" y="90" width="580" height="30" fill="url(#linUser)"/>
+  <rect x="210" y="130" width="100" height="30" fill="url(#linUser)"/>  <!-- user space: continues from above -->
   <rect x="10" y="130" width="180" height="30" fill="url(#linOpacity)" stroke="black"/>
 
   <rect x="10" y="180" width="180" height="40" fill="url(#linPad)"/>
