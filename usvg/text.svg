@@ -28,7 +28,8 @@
     <text x="0" y="0" transform="translate(420 260) scale(2 1)">scaled</text>
     <!-- text on path -->
     <use xlink:href="#curve" fill="none" stroke="#ddd"/>
-    <text><textPath xlink:href="#curve">Text along a curved path</textPath></text>
+    <text><textPath xlink:href="#curve" font-size="14">Text along a curved path</textPath></text>
+    <text><textPath xlink:href="#curve" startOffset="190" fill="#00c" font-size="14">offset 190</textPath></text>
     <!-- whitespace is preserved as is (no collapsing as for xml:space="default") -->
     <!-- entities and non-ASCII -->
     <text x="10" y="360">&lt;tag&gt; &amp; &#xA9; &#233;t&#233;</text>
