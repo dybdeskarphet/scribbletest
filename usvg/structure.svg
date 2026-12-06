@@ -13,7 +13,19 @@
     <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
       <circle cx="10" cy="10" r="6" fill="#36c"/>
     </pattern>
-    <!-- objectBoundingBox patternUnits and patternTransform are currently broken (see svgtest.cpp) -->
+    <pattern id="bboxdots" width="0.125" height="0.25">  <!-- default patternUnits: objectBoundingBox -->
+      <rect x="5" y="5" width="10" height="10" fill="#3a3"/>
+    </pattern>
+    <pattern id="bboxcontent" width="0.25" height="0.5" patternContentUnits="objectBoundingBox">
+      <circle cx="0.125" cy="0.25" r="0.1" fill="#a3a"/>
+    </pattern>
+    <pattern id="circles" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="translate(10 5)">
+      <circle cx="5" cy="5" r="4" fill="#c36"/>
+    </pattern>
+    <pattern id="stripes" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="5" height="10" fill="#c63"/>
+    </pattern>
+    <!-- pattern on a non-rectangular shape fills the shape's bounding box (only rect clipping supported) -->
   </defs>
 
   <!-- transform syntax -->
@@ -66,7 +78,11 @@
 
   <!-- patterns -->
   <rect x="10" y="270" width="180" height="80" fill="url(#checker)" stroke="black"/>
-  <rect x="200" y="260" width="160" height="80" fill="url(#dots)" stroke="black"/>
+  <rect x="200" y="260" width="80" height="40" fill="url(#dots)" stroke="black"/>
+  <rect x="290" y="260" width="160" height="80" fill="url(#bboxdots)" stroke="black"/>
+  <rect x="460" y="260" width="120" height="80" fill="url(#bboxcontent)" stroke="black"/>
+  <rect x="200" y="305" width="80" height="35" fill="url(#circles)" stroke="black"/>
+  <rect x="440" y="370" width="140" height="60" fill="url(#stripes)" stroke="black"/>
 
   <!-- display and visibility -->
   <rect x="10" y="370" width="60" height="60" fill="red" display="none"/>

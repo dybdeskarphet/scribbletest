@@ -633,8 +633,8 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
         {{50, 50, Color(255, 0, 0)}, {15, 15, Color(255, 255, 255)}, {85, 85, Color(255, 255, 255)}}},
       {"rotated patternTransform covers only part of shape",
         "<defs><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\">"
-        "<rect width=\"10\" height=\"10\" fill=\"#f00\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>",
-        {{5, 5, Color(255, 0, 0)}, {50, 50, Color(255, 0, 0)}, {95, 5, Color(255, 0, 0)}, {5, 95, Color(255, 0, 0)}, {95, 95, Color(255, 0, 0)}}},
+        "<rect width=\"5\" height=\"10\" fill=\"#f00\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>",
+        {}},  // checked below: about half of each quadrant red (stripes)
       {"fill-opacity on <tspan> doesn't override value from <text>",
         "<text x=\"0\" y=\"80\" font-size=\"100\" fill=\"#000\" fill-opacity=\"0.5\"><tspan fill-opacity=\"1\">|||||</tspan></text>",
         {}},  // checked below: darkest pixel
@@ -665,6 +665,19 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
         }
         if(StringRef(c.what).startsWith("fill-opacity") && darkest > 16)
           bad = fstring(" darkest pixel %d, expected 0", darkest);
+        if(StringRef(c.what).startsWith("rotated")) {
+          for(int q = 0; q < 4; ++q) {
+            int x0 = (q%2)*50, y0 = (q/2)*50, nred = 0;
+            for(int y = y0; y < y0 + 50; ++y) {
+              for(int x = x0; x < x0 + 50; ++x) {
+                Color px = pixel(img, x, y);
+                if(px.red() > 200 && px.green() < 128) ++nred;
+              }
+            }
+            if(nred < 2500*0.35 || nred > 2500*0.65)
+              bad += fstring(" quadrant %d: %d%% red, expected ~50%%;", q, nred*100/2500);
+          }
+        }
         if(StringRef(c.what).startsWith("textPath") && (leftmost == 999 || leftmost < 55))
           bad = leftmost == 999 ? " nothing drawn" : fstring(" text starts at x = %d, expected >= 60", leftmost);
       }
