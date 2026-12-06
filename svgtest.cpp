@@ -519,8 +519,10 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
         "<use xlink:href=\"#missing\"/>",
         "<rect width=\"10\" height=\"10\" fill=\"url(#missing)\"/>",
         "<rect width=\"10\" height=\"10\" fill=\"url(#r)\" id=\"r\"/>",  // paint server is not a gradient
-        // not run: recursive <use> (e.g. <g id="self"><use xlink:href="#self"/></g>, or two <use>s referencing each
-        //  other) crashes w/ stack overflow in SvgPainter::bounds() and draw()
+        "<g id=\"self\"><use xlink:href=\"#self\"/></g>",  // recursive use
+        "<use id=\"u1\" xlink:href=\"#u2\"/><use id=\"u2\" xlink:href=\"#u1\"/>",
+        "<defs><g id=\"a\"><rect width=\"5\" height=\"5\"/><use xlink:href=\"#b\"/></g>"
+          "<g id=\"b\"><use xlink:href=\"#a\" x=\"5\"/></g></defs><use xlink:href=\"#a\"/>",
         "<linearGradient id=\"g1\" xlink:href=\"#g2\"/><linearGradient id=\"g2\" xlink:href=\"#g1\"/>"
           "<rect width=\"10\" height=\"10\" fill=\"url(#g1)\"/>",
         "<linearGradient id=\"g\"/><rect width=\"10\" height=\"10\" fill=\"url(#g)\"/>",  // no stops
