@@ -14,11 +14,7 @@
       <stop offset="0" stop-color="blue" stop-opacity="1"/>
       <stop offset="1" stop-color="blue" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="linRev" x1="1" x2="0">  <!-- reversed direction -->
-      <stop offset="0" stop-color="red"/>
-      <stop offset="0.5" stop-color="yellow"/>
-      <stop offset="1" stop-color="blue"/>
-    </linearGradient>
+    <linearGradient id="linRev" x1="1" x2="0" xlink:href="#lin"/>  <!-- stops from #lin; reversed direction -->
     <linearGradient id="linPad" x1="0.4" x2="0.6">
       <stop offset="0" stop-color="#f80"/>
       <stop offset="1" stop-color="#08f"/>
