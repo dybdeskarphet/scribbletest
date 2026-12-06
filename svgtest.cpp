@@ -486,6 +486,9 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
         && s.find("height=\"1000000\"") != std::string::npos, "number formatting: " + s);
     s = roundtrip("<image width=\"10\" height=\"10\" xlink:href=\"missing.png\"/>");
     check(s.find("href=\"missing.png\"") != std::string::npos, "href of <image> which failed to load preserved: " + s);
+    s = roundtrip("<circle cx=\"5\" cy=\"6\" r=\"0\"/>");
+    check(s.find("<circle") != std::string::npos && s.find("cx=\"5\"") != std::string::npos && s.find("cy=\"6\"") != std::string::npos,
+        "circle w/ zero radius preserved: " + s);
     // gradient attributes: stops inherited via href, spreadMethod (not supported for rendering, but should be kept)
     s = roundtrip("<linearGradient id=\"a\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient>"
         "<linearGradient id=\"b\" xlink:href=\"#a\" spreadMethod=\"reflect\"/>");
