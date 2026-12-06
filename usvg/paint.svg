@@ -49,6 +49,6 @@
     <line x1="20" y1="350" x2="580" y2="350" stroke-dasharray="15" stroke-dashoffset="10"/>
     <line x1="20" y1="370" x2="580" y2="370" stroke-dasharray="1 9" stroke-linecap="round" stroke-width="6"/>
     <rect x="480" y="210" width="80" height="70" stroke-dasharray="30 10" stroke="#0a0"/>
-    <!-- stroke-dasharray="none" not tested: SvgWriter::writeNumbersList() writes before buffer for empty list -->
+    <line x1="20" y1="390" x2="580" y2="390" stroke-dasharray="none"/>
   </g>
 </svg>

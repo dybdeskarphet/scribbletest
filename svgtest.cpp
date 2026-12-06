@@ -468,6 +468,9 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
     s = roundtrip("<clipPath id=\"c\"><rect width=\"5\" height=\"5\"/></clipPath><rect clip-path=\"url(#c)\" width=\"10\" height=\"10\"/>");
     check(s.find("<clipPath") != std::string::npos && s.find("clip-path=\"url(#c)\"") != std::string::npos,
         "unsupported clipPath preserved: " + s);
+    s = roundtrip("<line x2=\"10\" stroke=\"black\" stroke-dasharray=\"none\"/><line x2=\"10\" stroke=\"black\" stroke-dasharray=\"2,3\"/>");
+    check(s.find("stroke-dasharray=\"none\"") != std::string::npos && s.find("stroke-dasharray=\"2 3\"") != std::string::npos,
+        "stroke-dasharray: " + s);
     s = roundtrip("<text x=\"1\" y=\"2\">a &lt; b &amp; c</text>");
     check(s.find("a &lt; b &amp; c") != std::string::npos, "text escaped: " + s);
     s = roundtrip("<text x=\"1\" y=\"2\">A<tspan fill=\"red\">B</tspan>C</text>");
