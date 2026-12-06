@@ -332,6 +332,9 @@ void ScribbleTest::runUsvgTests(const std::string& testPath, bool updateRefs)
     checkFill("a", G, "rule after @media block");
     first("<style>@import url(foo.css); .a { fill: green; }</style><rect id=\"a\" class=\"a\"/>");
     checkFill("a", G, "rule after @import");
+    first("<style>.a { fill: red; } @font-face { font-family: f; src: url(f.ttf); } .a { fill: green; }</style>"
+        "<rect id=\"a\" class=\"a\"/>");
+    checkFill("a", G, "rule after @font-face");
     // dynamic restyling: changing class
     first("<style>.on { fill: green; }</style><rect id=\"a\" fill=\"red\"/>");
     SvgNode* a = doc ? doc->namedNode("a") : NULL;
