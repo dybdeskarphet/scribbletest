@@ -276,6 +276,17 @@ int SDL_GetDisplayBounds(int display, SDL_Rect* rect)
   *rect = SDL_Rect{0, 0, 1920, 1080};
   return 0;
 }
+// Application::setupUIScale() uses this for default UI scale on Linux; returns the value tests got before
+//  b8cc0c9 (1920 px display assumed to be 11.2 in wide), so existing refs remain valid
+int SDL_GetDisplayDPI(int displayIndex, float* ddpi, float* hdpi, float* vdpi)
+{
+  if(displayIndex != 0) { return -1; }
+  float dpi = 1920/11.2f;
+  if(ddpi) { *ddpi = dpi; }
+  if(hdpi) { *hdpi = dpi; }
+  if(vdpi) { *vdpi = dpi; }
+  return 0;
+}
 int SDL_GetWindowDisplayIndex(SDL_Window* win) { return 0; }
 void SDL_GL_SwapWindow(SDL_Window* win) {}
 

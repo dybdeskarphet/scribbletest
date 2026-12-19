@@ -383,6 +383,58 @@ void ScribbleTest::runFileTests()
     check(err.empty() && before == after, "reopened: " + idsStr(after) + err + "; before: " + idsStr(before));
   }
 
+  // New document files: empty file or empty Write container (used by iOS since OneDrive won't upload empty
+  //  files) opens as a new doc w/ one blank page and is considered empty (forced save on close) until saved
+  {
+    // gzip (mtime = 0) of <svg id="write-document"></svg>, as written by ioshelper.m
+    static const uint8_t emptySvgz[] = { 0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb3, 0x29,
+        0x2e, 0x4b, 0x57, 0xc8, 0x4c, 0xb1, 0x55, 0x2a, 0x2f, 0xca, 0x2c, 0x49, 0xd5, 0x4d, 0xc9, 0x4f, 0x2e, 0xcd,
+        0x4d, 0xcd, 0x2b, 0x51, 0xb2, 0xb3, 0xd1, 0x07, 0xca, 0xd8, 0x01, 0x00, 0xea, 0xf0, 0xc5, 0xdb, 0x1f, 0x00,
+        0x00, 0x00 };
+    struct NewDocCase { const char* name; const char* ext; std::string data; };
+    std::vector<NewDocCase> cases = {
+      {"empty file", "svgz", ""},
+      {"empty file", "svg", ""},
+      {"empty container", "svgz", std::string((const char*)emptySvgz, sizeof(emptySvgz))},
+      {"empty container", "svg", "<svg id=\"write-document\"></svg>"},
+    };
+    for(const NewDocCase& c : cases) {
+      section = fstring("new doc from %s .%s", c.name, c.ext);
+      std::string path = dir + "/newdoc_" + std::string(c.name).substr(6) + "." + c.ext;
+      if(!check(writeFileStr(path, c.data), "write file"))
+        continue;
+      d()->newDocument();
+      bool opened = false;
+      auto seen = withDialogs({"OK"}, [&](){ opened = app->openDocument(path); });
+      if(!check(opened && seen.empty() && path == d()->fileName(), "open (" + dialogsStr(seen) + ")"))
+        continue;
+      Document* doc = d()->document;
+      check(doc->numPages() == 1 && doc->pages[0]->strokeCount() == 0, fstring("one blank page: %d pages", doc->numPages()));
+      check(!d()->isModified() && doc->isEmptyFile(), "unmodified and isEmptyFile()");
+      mark(0, "m1");
+      if(save("first save"))
+        diskMatchesMem(path, "after first save");
+      d()->doCommand(ID_UNDO);
+      if(save("save after undo"))
+        diskMatchesMem(path, "after save after undo");
+      check(!doc->isEmptyFile(), "not isEmptyFile() after save");
+    }
+    // a damaged (truncated) container must not be mistaken for an empty doc
+    for(const char* ext : {"svgz", "svg"}) {
+      section = fstring("truncated container .%s", ext);
+      std::string path = dir + "/newdoc_truncated." + ext;
+      std::string data = strcmp(ext, "svg") == 0 ? std::string("<svg id=\"write-document\"><defs id=\"write-defs\"><scr")
+          : std::string((const char*)emptySvgz, sizeof(emptySvgz) - 12);
+      if(!check(writeFileStr(path, data), "write file"))
+        continue;
+      d()->newDocument();
+      bool opened = false;
+      auto seen = withDialogs({"OK"}, [&](){ opened = app->openDocument(path); });
+      check(!opened || d()->document->numPages() != 1 || !d()->document->isEmptyFile(),
+          "truncated file opened as empty doc (" + dialogsStr(seen) + ")");
+    }
+  }
+
   // Save As: new file gets later edits, original is unchanged
   {
     section = "save as";
