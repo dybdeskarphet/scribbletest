@@ -435,6 +435,27 @@ void ScribbleTest::runFileTests()
     }
   }
 
+  // Foreign document (e.g. concatenated pdftocairo pages) opened w/ "Use as background": page content becomes
+  //  custom ruling, which must not be duplicated for new pages (issue #11)
+  {
+    section = "foreign doc as background";
+    std::string path = dir + "/foreign.svg";
+    std::string pg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">"
+        "<rect x=\"10\" y=\"10\" width=\"50\" height=\"20\" fill=\"blue\"/></svg>\n";
+    if(check(writeFileStr(path, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + pg + pg), "write file")) {
+      d()->newDocument();
+      auto seen = withDialogs({"Use as background"}, [&](){ app->openDocument(path); });
+      Document* doc = d()->document;
+      check(hasDialog(seen, "Foreign") && doc->numPages() == 2, fstring("opened as foreign doc: %d pages (",
+          doc->numPages()) + dialogsStr(seen) + ")");
+      if(doc->numPages() == 2) {
+        check(doc->pages[1]->isCustomRuling && doc->pages[1]->strokeCount() == 0, "page content moved to background");
+        d()->newPage();
+        check(doc->numPages() == 3 && !doc->pages[2]->isCustomRuling, "New Page After does not duplicate background");
+      }
+    }
+  }
+
   // Save As: new file gets later edits, original is unchanged
   {
     section = "save as";
