@@ -430,6 +430,49 @@ void ScribbleTest::runTextEditTests()
     check(f.close(), "dialog still open at end");
   }
 
+  // SpinBox w/ editable text: typed value is applied when focus is lost (e.g. tapping another field on Android,
+  //  where Enter is rarely used - issue #15), not just on Enter; invalid or out of range text reverts
+  {
+    section = "spinbox commit";
+    TextEditFixture f(ui);
+    SpinBox* sb = createTextSpinBox(12.5, 1, 0, 100, "%.1f", 0, false);
+    int nchanged = 0;
+    sb->onValueChanged = [&](real){ ++nchanged; };
+    TextEdit* other = createTextEdit(200);
+    f.show({sb, other});
+    TextEdit* te = static_cast<TextEdit*>(sb->selectFirst(".textbox"));
+    if(check(te != NULL, "spinbox TextEdit")) {
+      // replace text, then move focus to another field
+      auto typeThenBlur = [&](const std::string& s) {
+        f.focus(te);
+        f.key(SDLK_a, KMOD_CTRL);
+        f.typeText(s);
+        f.focus(other);
+      };
+      auto checkVal = [&](real val, const char* text, int nchg, const std::string& what) {
+        check(std::abs(sb->value() - val) < 1E-9 && te->text() == text && nchanged == nchg,
+            what + fstring(": expected %g \"%s\" (%d changes), got %g \"%s\" (%d changes)", val, text, nchg,
+            sb->value(), te->text().c_str(), nchanged));
+      };
+      typeThenBlur("42");
+      checkVal(42, "42.0", 1, "valid value, focus lost");
+      typeThenBlur("abc");
+      checkVal(42, "42.0", 1, "invalid text, focus lost");
+      typeThenBlur("500");
+      checkVal(42, "42.0", 1, "out of range, focus lost");
+      typeThenBlur("42");
+      checkVal(42, "42.0", 1, "same value, focus lost");
+      // Enter still applies value
+      f.focus(te);
+      f.key(SDLK_a, KMOD_CTRL);
+      f.typeText("7\n");
+      check(sb->value() == 7 && nchanged == 2, fstring("Enter: expected 7 (2 changes), got %g (%d changes)",
+          sb->value(), nchanged));
+      checkUi("spinbox commit");
+    }
+    check(f.close(), "dialog still open at end");
+  }
+
 
   // multi-line: hard line breaks, keyboard navigation between rows
   {
