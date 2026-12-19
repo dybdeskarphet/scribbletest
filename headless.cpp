@@ -221,12 +221,9 @@ void platformKeepScreenOn(bool on) {}
 void* platformGetNativeWindow() { return NULL; }
 void PLATFORM_setImeText(const char* text, int selStart, int selEnd) {}
 
-// Linux-specific (linuxmain.cpp): async request for external clipboard contents; returns 0 (and never calls
-//  callback) if there is no external clipboard owner, which is always the case here
-int requestClipboard(SDL_Window* sdlwin, void (*callback)(const unsigned char* buff, size_t len, int is_image))
-{
-  return 0;
-}
+// Linux-specific (linuxmain.cpp): async request for external clipboard contents; callback is never called since
+//  there is never an external clipboard owner here
+void platformRequestClipboard(std::vector<std::string> mimeTypes, PlatformClipboardCallback callback) {}
 
 void platformRunOnAppThread(std::function<void()> fn)
 {
@@ -249,6 +246,8 @@ static std::string currClipboard;
 char* SDL_GetClipboardText() { return strndup(currClipboard.data(), currClipboard.size()); }
 SDL_bool SDL_HasClipboardText() { return !currClipboard.empty() ? SDL_TRUE : SDL_FALSE; }
 int SDL_SetClipboardText(const char* text) { currClipboard = text; return 0; }
+// Linux-specific (linuxmain.cpp): additional formats are only for other apps, which don't exist here
+void platformSetClipboard(const char* text, std::vector<PlatformClipboardFormat> formats) { SDL_SetClipboardText(text); }
 void SDL_free(void* mem) { free(mem); }
 
 SDL_Keymod SDL_GetModState() { return KMOD_NONE; }
