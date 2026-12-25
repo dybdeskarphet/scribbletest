@@ -850,6 +850,30 @@ void ScribbleTest::runFileTests()
     check(before == after, "damaged file not overwritten");
   }
 
+  // cancelling the Save As offered for a damaged or foreign file must not leave doc bound to that file
+  for(bool damaged : {true, false}) {
+    section = damaged ? "cancel save a copy, damaged file" : "cancel save a copy, foreign file";
+    std::string path = dir + (damaged ? "/cancel_damaged.svgz" : "/cancel_foreign.svg");
+    if(damaged) {
+      if(!makeDoc(path, 4, 30))
+        continue;
+      d()->newDocument();
+      check(truncate(path.c_str(), fileStat(path).st_size*3/4) == 0, "truncate file (test setup)");
+    }
+    else
+      writeFileStr(path, "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'>"
+          "<rect x='10' y='10' width='50' height='50'/></svg>");
+    std::vector<char> before, after;
+    readFile(&before, path.c_str());
+    auto seen = withDialogs({"Save a copy", "No change", "Cancel"}, [&](){ app->openDocument(path); });
+    check(seen.size() == 2, "Save As offered and canceled (" + dialogsStr(seen) + ")");
+    check(!d()->fileName()[0], std::string("doc unbound from file: ") + d()->fileName());
+    mark(0, "ours");
+    withDialogs({"Cancel"}, [&](){ app->appSuspending(); });
+    readFile(&after, path.c_str());
+    check(before == after, "original file not saved over");
+  }
+
   // read-only file: failure must be reported and file unchanged
   if(geteuid() != 0) {
     section = "read-only file";
