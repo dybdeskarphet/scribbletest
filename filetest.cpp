@@ -669,13 +669,13 @@ void ScribbleTest::runFileTests()
       if(!check(WIFSIGNALED(status) && WTERMSIG(status) == SIGXFSZ, "save interrupted (test setup)"))
         continue;
       DocIds disk = diskIds(path, &err);
-      note(err.empty() && (disk == orig || disk == ours), "file doesn't hold old or new version: file: "
+      check(err.empty() && (disk == orig || disk == ours), "file doesn't hold old or new version: file: "
           + (err.empty() ? idsStr(disk) : err) + "; old: " + idsStr(orig) + "; new: " + idsStr(ours));
     }
   }
 
   // write error (EFBIG via file size limit, w/ SIGXFSZ ignored; same as disk full): failure must be reported, doc
-  //  must remain modified, and a later save must succeed; file may be corrupt (NOTE only)
+  //  must remain modified, and a later save must succeed; file must be left intact
   // - note that any other file writes (e.g. stdout redirected to a log file) may fail while limit is set
   for(const char* ext : {"svgz", "html"}) {
     section = fstring("write error .%s", ext);
@@ -697,7 +697,7 @@ void ScribbleTest::runFileTests()
     setrlimit(RLIMIT_FSIZE, &fsize0);
     signal(SIGXFSZ, prevsig);
     DocIds disk = diskIds(path, &err);
-    note(err.empty() && (disk == orig || disk == ours), "file doesn't hold old or new version: file: "
+    check(err.empty() && (disk == orig || disk == ours), "file doesn't hold old or new version: file: "
         + (err.empty() ? idsStr(disk) : err) + "; old: " + idsStr(orig) + "; new: " + idsStr(ours));
     if(disk != ours) {
       check(!ok && hasDialog(seen, "error"), "failure reported (" + dialogsStr(seen) + ")");
@@ -705,6 +705,32 @@ void ScribbleTest::runFileTests()
     }
     if(save("save after error cleared"))
       diskMatchesMem(path, "after error cleared");
+  }
+
+  // failed save over another existing file (Save As) must leave that file intact
+  {
+    section = "write error, save over existing file";
+    std::string target = dir + "/saveover_target.svgz", path = dir + "/saveover_source.svgz";
+    if(makeDoc(target, 8, 30) && makeDoc(path, 8, 30)) {
+      DocIds orig = diskIds(target);
+      mark(0, "ours");
+      struct rlimit fsize0, fsize;
+      getrlimit(RLIMIT_FSIZE, &fsize0);
+      fsize = fsize0;
+      fsize.rlim_cur = fileStat(target).st_size/2;
+      bool ok = true;
+      void (*prevsig)(int) = signal(SIGXFSZ, SIG_IGN);
+      setrlimit(RLIMIT_FSIZE, &fsize);
+      ok = d()->saveDocument(target.c_str());
+      setrlimit(RLIMIT_FSIZE, &fsize0);
+      signal(SIGXFSZ, prevsig);
+      check(!ok, "save reports failure");
+      diskMatches(target, orig, "target unchanged");
+    }
+    // no temporary files may be left behind, except by the killed process of the "interrupted save" tests
+    for(const std::string& name : lsDirectory(FSPath(dir + "/")))
+      check(name.find(".saving") == std::string::npos || name.find("interrupted") != std::string::npos,
+          "leftover temporary file " + name);
   }
 
   // read-only file: failure must be reported and file unchanged
