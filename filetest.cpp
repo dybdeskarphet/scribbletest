@@ -942,6 +942,40 @@ void ScribbleTest::runFileTests()
     }
   }
 
+  {
+    section = "settings export/import";
+    std::string path = dir + "/settings.xml";
+    ScribbleConfig src;
+    src.set("savedColors", "#FF112233,#FF445566");
+    src.set("autoSaveInterval", 90);
+    src.set("syncPass", "hunter2");
+    src.set("screenDPI", 123);
+    src.savePen(ScribblePen(Color::RED, 3), -1);
+    check(src.exportFile(path.c_str()), "export");
+    pugi::xml_document xml;
+    xml.load_file(path.c_str());
+    check(!xml.child("map").find_child_by_attribute("name", "syncPass"), "password not exported");
+    check(!xml.child("map").find_child_by_attribute("name", "screenDPI"), "screen DPI not exported");
+
+    ScribbleConfig dest;
+    dest.set("syncPass", "mine");
+    dest.savePen(ScribblePen(Color::BLUE, 5), -1);
+    dest.savePen(ScribblePen(Color::GREEN, 7), -1);
+    check(dest.importFile(path.c_str()), "import");
+    check(std::string(dest.String("savedColors", "")) == "#FF112233,#FF445566", "colors imported");
+    check(dest.Int("autoSaveInterval") == 90, "int setting imported");
+    check(std::string(dest.String("syncPass", "")) == "mine", "password kept");
+    check(dest.getPen(0) && dest.getPen(0)->width == 3 && !dest.getPen(1), "pens replaced");
+
+    std::string other = dir + "/other.xml";
+    FILE* f = fopen(other.c_str(), "wb");
+    if(check(f != NULL, "create file")) {
+      fputs("<svg><rect/></svg>", f);
+      fclose(f);
+      check(!dest.importFile(other.c_str()), "other XML file refused");
+    }
+  }
+
   d()->newDocument();
   Application::uiDriver = NULL;
   resultStr = details + fstring("file tests: %d checks completed in %d ms: %d failed, %d notes", nchecks,
