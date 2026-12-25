@@ -822,6 +822,21 @@ void ScribbleTest::runFileTests()
     removeFile(dest);
   }
 
+  // images which can't be decoded (e.g. corrupt clipboard contents) must not be inserted
+  {
+    section = "corrupt image";
+    d()->newDocument();
+    Page* page = d()->document->pages[0];
+    const char bad[] = "\x89PNG this is not really a png file at all";
+    app->insertImage(Image::decodeBuffer(bad, sizeof(bad)), false);
+    check(page->strokeCount() == 0, "corrupt image not inserted");
+    auto png = Image(16, 16).encodePNG();
+    app->insertImage(Image::decodeBuffer(png.data(), png.size()/2), false);
+    check(page->strokeCount() == 0, "truncated image not inserted");
+    app->insertImage(Image::decodeBuffer(png.data(), png.size()), false);
+    check(page->strokeCount() == 1, "valid image inserted");
+  }
+
   // damaged pages must be flagged when loaded, and saving must not overwrite them
   for(const char* ext : {"svgz", "html"}) {
     section = fstring("damaged page .%s", ext);
