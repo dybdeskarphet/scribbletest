@@ -811,6 +811,45 @@ void ScribbleTest::runFileTests()
     removeFile(dest);
   }
 
+  // damaged pages must be flagged when loaded, and saving must not overwrite them
+  for(const char* ext : {"svgz", "html"}) {
+    section = fstring("damaged page .%s", ext);
+    const bool multi = strcmp(ext, "html") == 0;
+    std::string path = dir + "/damaged." + ext;
+    if(multi)
+      writeFileStr(dir + "/damaged_page001.svg", "");  // existing page file makes save use multiple files
+    if(!makeDoc(path, 4, 100))
+      continue;
+    // damage second page: truncate its file, or flip a byte in the middle of its compressed block
+    std::string target = multi ? dir + "/damaged_page002.svg" : path;
+    long at = multi ? 0 : long(d()->document->blockInfo[2].offset + d()->document->blockInfo[3].offset)/2;
+    d()->newDocument();
+    if(multi)
+      check(truncate(target.c_str(), fileStat(target).st_size/2) == 0, "truncate page file (test setup)");
+    else {
+      FileStream f(target.c_str(), "rb+");
+      char c = 0;
+      f.seek(at);
+      f.read(&c, 1);
+      c = ~c;
+      f.seek(at);
+      f.write(&c, 1);
+    }
+    std::vector<char> before, after;
+    readFile(&before, target.c_str());
+    withDialogs({"OK", "Open anyway"}, [&](){ app->openDocument(path); });
+    if(!check(d()->document->pages.size() == 4, "document opened"))
+      continue;
+    check(!d()->document->pages[1]->ensureLoaded(), "damage detected");
+    check(d()->document->pages[0]->ensureLoaded() && d()->document->pages[2]->ensureLoaded(), "intact pages load");
+    mark(multi ? 1 : 0, "ours");  // for svgz, saving an earlier page rewrites all later pages
+    bool ok = true;
+    withDialogs({"OK", "Cancel"}, [&](){ ok = app->doSave(d()); });
+    check(!ok, "save refused");
+    readFile(&after, target.c_str());
+    check(before == after, "damaged file not overwritten");
+  }
+
   // read-only file: failure must be reported and file unchanged
   if(geteuid() != 0) {
     section = "read-only file";
