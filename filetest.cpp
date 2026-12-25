@@ -486,6 +486,17 @@ void ScribbleTest::runFileTests()
     }
   }
 
+  // at 1021 pages, the page index would overflow the space reserved for it, corrupting the compressed data
+  {
+    section = "1021 pages";
+    std::string path = dir + "/indexlimit.svgz";
+    if(makeDoc(path, 1021, 1)) {
+      FileStream f(path.c_str(), "rb");
+      MemStream out(1 << 20);
+      check(gunzip(minigz_io_t(f), minigz_io_t(out)) > 0, "whole file can be decompressed");
+    }
+  }
+
   // file replaced by identical copy w/ original mtime (Google Drive update, `cp -p` + `mv`): later edits must be
   //  saved to the file at path, not to the unlinked file still held open (data loss reported by user)
   for(bool editFirst : {false, true}) {
