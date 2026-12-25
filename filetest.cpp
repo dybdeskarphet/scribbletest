@@ -733,6 +733,42 @@ void ScribbleTest::runFileTests()
           "leftover temporary file " + name);
   }
 
+  // multi-file doc: a failed page file write must be reported and leave the page file intact, and retrying must
+  //  write every page
+  {
+    section = "write error, multi-file page";
+    std::string path = dir + "/multi.html", pagefile = dir + "/multi_page001.svg", copy = dir + "/multicopy.html";
+    writeFileStr(pagefile, "");  // existing page file makes save use multiple files
+    if(makeDoc(path, 2, 1000)) {
+      DocIds orig = diskIds(path);
+      mark(0, "ours");
+      struct rlimit fsize0, fsize;
+      getrlimit(RLIMIT_FSIZE, &fsize0);
+      fsize = fsize0;
+      fsize.rlim_cur = fileStat(pagefile).st_size/2;
+      check(rlim_t(fileStat(path).st_size) < fsize.rlim_cur, "main file smaller than limit (test setup)");
+      bool ok = true;
+      void (*prevsig)(int) = signal(SIGXFSZ, SIG_IGN);
+      setrlimit(RLIMIT_FSIZE, &fsize);
+      auto seen = withDialogs({"OK"}, [&](){ ok = app->doSave(d()); });
+      setrlimit(RLIMIT_FSIZE, &fsize0);
+      check(!ok && hasDialog(seen, "error"), "failure reported (" + dialogsStr(seen) + ")");
+      check(d()->isModified(), "doc still modified");
+      diskMatches(path, orig, "page file unchanged");
+      if(save("save after error cleared"))
+        diskMatchesMem(path, "after error cleared");
+
+      // failed Save As, then retry: doc is unmodified, so pages are only written because of the new name
+      setrlimit(RLIMIT_FSIZE, &fsize);
+      ok = d()->saveDocument(copy.c_str(), Document::SAVE_MULTIFILE);
+      setrlimit(RLIMIT_FSIZE, &fsize0);
+      signal(SIGXFSZ, prevsig);
+      check(!ok, "Save As reports failure");
+      check(d()->saveDocument(copy.c_str(), Document::SAVE_MULTIFILE), "Save As retry");
+      diskMatchesMem(copy, "Save As retry");
+    }
+  }
+
   // read-only file: failure must be reported and file unchanged
   if(geteuid() != 0) {
     section = "read-only file";
