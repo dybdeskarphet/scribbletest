@@ -967,16 +967,31 @@ void ScribbleTest::runFileTests()
     check(std::string(dest.String("syncPass", "")) == "mine", "password kept");
     check(dest.getPen(0) && dest.getPen(0)->width == 3 && !dest.getPen(1), "pens replaced");
 
-    check(dest.colorSchemes().size() == 3, "built-in color schemes only");
-    dest.saveMyColors(Color(10, 20, 30), Color(40, 50, 60, 70), {Color(80, 90, 100), Color(110, 120, 130)});
-    check(dest.exportFile(path.c_str()), "export w/ my colors");
+    size_t nbuiltin = ScribbleConfig().colorSchemes().size();
+    check(nbuiltin >= 3 && dest.colorSchemes().size() == nbuiltin, "built-in color schemes");
+    xml.load_file(path.c_str());
+    check(xml.child("map").child("scheme"), "color schemes exported for editing");
+    // a config w/ its own schemes, one of which has a mistake
+    ScribbleConfig custom;
+    check(custom.loadConfigString("<map>"
+        "<scheme name='Mine' paper='#0A141E' rule='#46283C32' pens='#505A64,#6E7882,#111,#222,#333,#444'/>"
+        "<scheme name='Broken' paper='nope' pens='#000000'/></map>"), "load schemes");
+    check(custom.colorSchemes().size() == 1, "schemes from config replace built-ins; bad one not listed");
+    check(custom.exportFile(path.c_str()), "export w/ schemes");
+    xml.load_file(path.c_str());
+    check(xml.child("map").find_child_by_attribute("scheme", "name", "Broken"), "bad scheme kept in file");
     ScribbleConfig third;
-    check(third.importFile(path.c_str()) && third.colorSchemes().size() == 4, "my colors imported");
-    if(third.colorSchemes().size() == 4) {
+    third.loadConfigString("<map><scheme name='Old' paper='#FFF' pens='#000'/></map>");
+    check(third.importFile(path.c_str()) && third.colorSchemes().size() == 1, "imported list replaces ours");
+    if(third.colorSchemes().size() == 1) {
       ColorScheme mine = third.colorSchemes().back();
-      check(mine.paper == Color(10, 20, 30) && mine.rule == Color(40, 50, 60, 70) && mine.pens.size() == 2
-          && mine.pens[1] == Color(110, 120, 130), "my colors unchanged");
+      check(mine.name == "Mine" && mine.paper == Color(10, 20, 30) && mine.rule == Color(40, 60, 50, 70)
+          && mine.pens.size() == 6 && mine.pens[1] == Color(110, 120, 130), "scheme colors");
     }
+    pugi::xml_document docmap;
+    ScribbleConfig docConfig(&third);
+    docConfig.saveConfig(docmap.append_child("map"));
+    check(!docmap.child("map").child("scheme"), "schemes not written to document config");
 
     std::string other = dir + "/other.xml";
     FILE* f = fopen(other.c_str(), "wb");
