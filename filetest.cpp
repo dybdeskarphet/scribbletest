@@ -769,6 +769,48 @@ void ScribbleTest::runFileTests()
     }
   }
 
+  // copy and move across file systems: failure must be reported, w/ no partial copy left and source not removed
+  {
+    section = "copy/move write error";
+    std::string src = dir + "/copysrc.bin", dest = dir + "/copydest.bin", empty = dir + "/empty.bin";
+    std::string data(1 << 20, 'x');
+    writeFileStr(src, data);
+    writeFileStr(empty, "");
+    check(copyFile(src, dest) && getFileSize(dest) == long(data.size()), "copy");
+    removeFile(dest);
+    check(copyFile(empty, dest) && getFileSize(dest) == 0, "copy empty file");
+    removeFile(dest);
+    check(!copyFile(dir + "/nosuchfile", dest) && !FSPath(dest).exists(), "copy missing file");
+
+    std::string shm = fstring("/dev/shm/writetest-%d.bin", int(getpid()));
+    struct stat st1, st2;
+    bool crossfs = writeFileStr(shm, data) && stat(shm.c_str(), &st1) == 0 && stat(dir.c_str(), &st2) == 0
+        && st1.st_dev != st2.st_dev;
+    note(crossfs, "no second file system, so cross file system move not tested");
+
+    struct rlimit fsize0, fsize;
+    getrlimit(RLIMIT_FSIZE, &fsize0);
+    fsize = fsize0;
+    fsize.rlim_cur = data.size()/2;
+    void (*prevsig)(int) = signal(SIGXFSZ, SIG_IGN);
+    setrlimit(RLIMIT_FSIZE, &fsize);
+    bool copied = copyFile(src, dest);
+    bool partial = FSPath(dest).exists();
+    bool moved = crossfs && moveFile(shm, dest);
+    setrlimit(RLIMIT_FSIZE, &fsize0);
+    signal(SIGXFSZ, prevsig);
+    check(!copied, "copy reports failure");
+    check(!partial, "no partial copy left");
+    if(crossfs) {
+      check(!moved, "move reports failure");
+      check(getFileSize(shm) == long(data.size()), "move source kept");
+      removeFile(dest);
+      check(moveFile(shm, dest) && getFileSize(dest) == long(data.size()) && !FSPath(shm).exists(), "move");
+    }
+    removeFile(shm);
+    removeFile(dest);
+  }
+
   // read-only file: failure must be reported and file unchanged
   if(geteuid() != 0) {
     section = "read-only file";
