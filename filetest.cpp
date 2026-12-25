@@ -574,14 +574,8 @@ void ScribbleTest::runFileTests()
         bool ok = false;
         auto seen = withDialogs({choice, "OK"}, [&](){ ok = app->doSave(d()); });
         check(hasDialog(seen, "conflict"), "save conflict prompt (" + dialogsStr(seen) + ")");
-        bool inplace = op == INPLACE_SAME_MTIME || op == INPLACE_SAME_SECOND;
-        if(choice[8] == 'O' && inplace && diskIds(path) == theirs) {
-          // pages we hadn't loaded were overwritten, so we can't save our version (Save As is offered); other
-          //  version must not be destroyed
-          check(hasDialog(seen, "Documents"), "Save As offered (" + dialogsStr(seen) + ")");
-          note(false, "our version lost (unloaded pages overwritten in place)");
-        }
-        else if(choice[8] == 'O') {
+        // this includes files rewritten in place, where pages we hadn't loaded are gone from the file
+        if(choice[8] == 'O') {
           diskMatchesMem(path, "file overwritten w/ ours");
           std::string err;
           DocIds mem = memIds(&err);
