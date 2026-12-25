@@ -967,6 +967,17 @@ void ScribbleTest::runFileTests()
     check(std::string(dest.String("syncPass", "")) == "mine", "password kept");
     check(dest.getPen(0) && dest.getPen(0)->width == 3 && !dest.getPen(1), "pens replaced");
 
+    check(dest.colorSchemes().size() == 3, "built-in color schemes only");
+    dest.saveMyColors(Color(10, 20, 30), Color(40, 50, 60, 70), {Color(80, 90, 100), Color(110, 120, 130)});
+    check(dest.exportFile(path.c_str()), "export w/ my colors");
+    ScribbleConfig third;
+    check(third.importFile(path.c_str()) && third.colorSchemes().size() == 4, "my colors imported");
+    if(third.colorSchemes().size() == 4) {
+      ColorScheme mine = third.colorSchemes().back();
+      check(mine.paper == Color(10, 20, 30) && mine.rule == Color(40, 50, 60, 70) && mine.pens.size() == 2
+          && mine.pens[1] == Color(110, 120, 130), "my colors unchanged");
+    }
+
     std::string other = dir + "/other.xml";
     FILE* f = fopen(other.c_str(), "wb");
     if(check(f != NULL, "create file")) {
