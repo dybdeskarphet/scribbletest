@@ -17,6 +17,10 @@
 #include "ulib/fileutil.h"
 #include "ulib/platformutil.h"
 #include "ulib/stringutil.h"
+#include <atomic>
+#ifndef _WIN32
+#include <sys/socket.h>
+#endif
 #include <thread>
 #include <memory>
 #include <functional>
@@ -45,7 +49,8 @@ struct TestServer
   {
     opts.host = "127.0.0.1";
     opts.port = 0;
-    opts.logLevel = 0;  // errors only - tests intentionally trigger warnings
+    if(!opts.logFn)
+      opts.logLevel = 0;  // errors only - tests intentionally trigger warnings
     server.reset(new SWBServer(opts));
     ok = server->start();
     if(ok)
@@ -1118,6 +1123,125 @@ void ScribbleTest::runServerTests()
     check(httpBody(httpGet(port, "/v1/auth")) == "<auth none='1'/>", "API unaffected");
     removeDir(FSPath(root));
     removeFile(FSPath(ScribbleApp::app->tempPath, "secret.txt").c_str());
+  }
+
+  // read-only (lecture) whiteboard: only its creator can write
+  {
+    section = "rxonly";
+    SWBServerOptions opts;
+    TestServer srv(opts);
+    if(!check(srv.ok, "server start")) goto done;
+    int port = srv.port();
+    auto session = [&](const std::string& user) {
+      return between(httpGet(port, "/v1/auth?user=" + user + "&timestamp=1&signature=x"),
+          "Set-Cookie: session=", "\r;");
+    };
+    std::string atoken = between(httpBody(httpGet(port, "/v1/createswb?name=lec&rxonly=1", session("alice"))),
+        "token='", "'");
+    std::string bcookie = session("bob");
+    std::string btoken = between(httpBody(httpGet(port, "/v1/openswb?name=lec", bcookie)), "token='", "'");
+    TestSock a(port + 1), b(port + 1);
+    a.send(startCmd("alice", "lec", atoken, "1"));
+    a.readUntil(connectMsg("alice", "1"));
+    b.send(startCmd("bob", "lec", btoken, "2"));
+    b.readUntil(connectMsg("bob", "2"));
+    a.readUntil(connectMsg("bob", "2"));
+    b.send(dataCmd("frombob"));
+    check(a.drain(0.3).empty() && b.drain().empty(), "data from reader is dropped");
+    a.send(dataCmd("fromalice"));
+    check(b.readUntil("fromalice") == "fromalice", "creator can write");
+    TestSock h(port);
+    std::string id = httpBody(httpRequest(h, "POST",
+        "/v1/swb/start?document=lec&user=bob&token=" + btoken + "&uuid=3"));
+    a.readUntil(connectMsg("bob", "3"));
+    std::string resp = httpRequest(h, "POST", "/v1/swb/send?id=" + id + "&seq=1", "frombobhttp");
+    check(resp.compare(0, 12, "HTTP/1.1 200") == 0 && a.drain(0.3).find("frombobhttp") == std::string::npos,
+        "data from reader is dropped (HTTP)");
+  }
+
+#ifndef _WIN32
+  // a send error while broadcasting must not reorder messages
+  {
+    section = "send error";
+    std::atomic<bool> paused(false), resume(false);
+    SWBServerOptions opts;
+    opts.enableTest = true;
+    opts.logLevel = 1;
+    opts.logFn = [&](int level, const std::string& msg) {
+      // block server thread so that next two events are processed in the same iteration of its loop
+      if(msg.find("pause_server") == std::string::npos) return;
+      paused = true;
+      for(int ii = 0; ii < 500 && !resume; ++ii)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    };
+    TestServer srv(opts);
+    if(!check(srv.ok, "server start")) goto done;
+    const std::string token = "SCRIBBLE_SYNC_TEST";
+    // connection order: sender, client whose send will fail, observer
+    TestSock a(srv.port() + 1), b(srv.port() + 1), c(srv.port() + 1);
+    a.send(startCmd("a", "err", token, "1"));
+    a.readUntil(connectMsg("a", "1"));
+    b.send(startCmd("b", "err", token, "2"));
+    b.readUntil(connectMsg("b", "2"));
+    c.send(startCmd("c", "err", token, "3"));
+    c.readUntil(connectMsg("c", "3"));
+    TestSock pauser(srv.port() + 1);
+    pauser.send("pause_server\n");
+    for(int ii = 0; ii < 300 && !paused; ++ii)
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    a.send(dataCmd("froma"));
+    struct linger lin = {1, 0};  // reset connection on close
+    setsockopt(b.fd, SOL_SOCKET, SO_LINGER, &lin, sizeof(lin));
+    unet_close(b.fd);
+    b.fd = -1;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    resume = true;
+    const std::string left = "<undo><disconnect name='b'/></undo>\n";
+    const std::string got = c.readUntil(left) + c.drain();
+    check(got == "froma" + left, "messages out of order: " + got);
+  }
+#endif
+
+  // resource limits
+  {
+    section = "limits";
+    SWBServerOptions opts;
+    opts.enableTest = true;
+    opts.delDelay = 0;
+    opts.maxConns = 4;
+    opts.maxHistory = 400;
+    opts.joinTimeout = 1;
+    TestServer srv(opts);
+    if(!check(srv.ok, "server start")) goto done;
+    int port = srv.port();
+    const std::string token = "SCRIBBLE_SYNC_TEST";
+    {
+      TestSock idle(port + 1);
+      check(idle.waitClosed(5), "connection which never joins is closed");
+      TestSock a(port + 1);
+      a.send(startCmd("a", "lim", token, "1"));
+      a.readUntil(connectMsg("a", "1"));
+      check(!a.waitClosed(2.5), "joined connection stays open when idle");
+      a.send(dataCmd(std::string(100, 'x')));
+      check(!a.readUntil(std::string(100, 'x')).empty(), "data within history limit");
+      a.send(dataCmd(std::string(1000, 'y')));
+      check(a.waitClosed() && a.buf.find("Whiteboard is full") != std::string::npos
+          && a.buf.find("yyy") == std::string::npos, "data beyond history limit refused: " + a.buf);
+      // HTTP relay
+      TestSock h(port);
+      std::string id = httpBody(httpRequest(h, "POST",
+          "/v1/swb/start?document=lim2&user=b&token=" + token + "&uuid=1"));
+      std::string resp = httpRequest(h, "POST", "/v1/swb/send?id=" + id + "&seq=1", std::string(1000, 'y'));
+      check(resp.compare(0, 12, "HTTP/1.1 403") == 0 && resp.find("Whiteboard is full") != std::string::npos,
+          "HTTP data beyond history limit refused: " + resp);
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    std::vector<std::unique_ptr<TestSock>> socks;
+    for(int ii = 0; ii < 4; ++ii)
+      socks.emplace_back(new TestSock(port));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    TestSock extra(port);
+    check(extra.waitClosed(), "connections over limit are closed");
   }
 
 done:
