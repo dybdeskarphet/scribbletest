@@ -1060,6 +1060,16 @@ void ScribbleTest::runRegressionTests()
   }
 
   {
+    // stretch and spacer rects start w/ zero width; if they aren't resized, the toolbar hides most buttons
+    section = "toolbar layout";
+    Application::processEvents();
+    Application::layoutAndDraw();
+    UiDriver ui(ScribbleApp::gui);
+    Widget* menubtn = ui.find("#actionOverflow_Menu");
+    check(menubtn && menubtn->isDisplayed(), "menu button hidden");
+  }
+
+  {
     section = "46: free eraser on cropped image";
     Image img(100, 100);
     img.fill(Color::RED);
