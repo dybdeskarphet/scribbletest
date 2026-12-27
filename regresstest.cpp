@@ -896,8 +896,8 @@ void ScribbleTest::runRegressionTests()
       cfg->loadConfig(saved.child("map"));
       app->loadConfig();
     };
-    // process events, e.g. to delete closed dialogs
-    auto pump = [](){ Application::processEvents(); };
+    // process events, e.g. to delete closed dialogs, and lay out new ones so they can be clicked
+    auto pump = [](){ Application::processEvents(); Application::layoutAndDraw(); };
     auto openPrefs = [&]() {
       ConfigDialog* dialog = new ConfigDialog(cfg);
       ScribbleApp::asyncDialog(dialog);
@@ -969,6 +969,94 @@ void ScribbleTest::runRegressionTests()
       cfg->set("ruleColor", int(Color(Color::RED).argb()));
       check(ScribbleApp::newDocRuleColor(5).argb() == Color(Color::RED).argb(), "configured color ignored");
       restore();
+    }
+
+    {
+      section = "saved settings";
+      const std::string store = app->savedSettingsDir();
+      const std::string night = dir + "night.xml", day = dir + "day.xml";
+      std::ofstream(PLATFORM_STR(night.c_str())) << "<map><int name='pageColor' value='#202124'/>"
+          "<int name='ruleColor' value='#608090B0'/><pen color='#F0F0F0' width='2'/></map>";
+      std::ofstream(PLATFORM_STR(day.c_str())) << "<map>"
+          "<scheme name='Day' paper='#FBF1C7' rule='#BDAE93' pens='#11110F,#C14A4A'/></map>";
+      check(ScribbleConfig::addSavedSettings(store, night, "regress night")
+          && ScribbleConfig::addSavedSettings(store, day, "regress day"), "save");
+      const Color nightPaper(0x20, 0x21, 0x24), dayPaper(0xFB, 0xF1, 0xC7);
+      const ScribblePen prevPen = *app->getPen();
+      d()->newDocument();
+
+      UiDriver ui(ScribbleApp::gui);
+      Application::uiDriver = &ui;
+      auto apply = [&](const char* name) {
+        app->showSavedSettings();
+        pump();
+        ui.click(std::string("button:") + name);
+        pump();
+      };
+      auto paper = [&](){ return d()->getCurrPageColor(); };
+
+      // a blank document gets the new page color w/o asking
+      apply("regress night");
+      check(paper() == nightPaper, "page color not applied to blank document");
+      check(app->getPen()->color == Color(0xF0, 0xF0, 0xF0), "pen not applied");
+      check(Color::fromRgb(cfg->Int("pageColor")) == nightPaper, "global default not set");
+      // otherwise, ask
+      addStroke(0, "x");
+      ui.onModal("Apply Settings", [](UiDriver& u, Window*){ u.click("button:No"); });
+      apply("regress day");
+      check(paper() == nightPaper, "page color changed despite No");
+      check(Color::fromRgb(cfg->Int("pageColor")) == dayPaper, "global default not updated");
+      check(app->getPen()->color == Color(0x11, 0x11, 0x0F), "pen color of scheme not applied");
+      check(cfg->getPen(0) && cfg->getPen(0)->color == Color(0x11, 0x11, 0x0F), "startup pen not recolored");
+      ui.onModal("Apply Settings", [](UiDriver& u, Window*){ u.click("button:Yes"); });
+      apply("regress day");
+      check(paper() == dayPaper, "page color not changed");
+      check(d()->document->pages[0]->strokeCount() == 1, "stroke lost");
+      d()->doCommand(ID_UNDO);
+      check(paper() == nightPaper, "undo didn't restore page color");
+      check(ui.pendingModalHandlers() == 0, "expected question not asked");
+
+      // delete
+      app->showSavedSettings();
+      pump();
+      Widget* entry = ui.find("button:regress night");
+      if(check(entry != NULL, "entry not listed")) {
+        ui.onModal("Delete Saved Settings", [](UiDriver& u, Window*){ u.click("button:Delete"); });
+        ui.click(ui.find("button:Delete", entry->parent()));
+        pump();
+        check(!ui.find("button:regress night"), "deleted entry still shown");
+      }
+      ui.click("button:Close");
+      pump();
+      int ndeleted = 0, nkept = 0;
+      for(const auto& s : ScribbleConfig::savedSettings(store)) {
+        ndeleted += s.name == "regress night";
+        nkept += s.name == "regress day";
+      }
+      check(ndeleted == 0 && nkept == 1, "wrong files after delete");
+
+      // naming
+      ui.onModal("Name Saved Settings", [](UiDriver& u, Window*){
+        u.type(".textbox", "regress named");
+        u.click("button:OK");
+      });
+      std::string name = execSettingsNameDialog("day", ScribbleConfig::savedSettings(store));
+      check(name == "regress named", "got '" + name + "'");
+      ui.onModal("Name Saved Settings", [](UiDriver& u, Window*){ u.click("button:Cancel"); });
+      check(execSettingsNameDialog("day", {}).empty(), "cancel returned a name");
+      check(ui.errors.empty(), "UI driver: " + joinStr(ui.errors, "; "));
+      ui.clearModalHandlers();
+      Application::uiDriver = NULL;
+
+      for(const auto& s : ScribbleConfig::savedSettings(store)) {
+        if(s.name.compare(0, 8, "regress ") == 0)
+          removeFile(s.path);
+      }
+      d()->document->pages[0]->dirtyCount = 0;
+      d()->newDocument();
+      restore();
+      app->penToolbar->reloadSaved();
+      app->setPen(prevPen);
     }
 
     {

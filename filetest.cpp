@@ -967,16 +967,13 @@ void ScribbleTest::runFileTests()
     check(std::string(dest.String("syncPass", "")) == "mine", "password kept");
     check(dest.getPen(0) && dest.getPen(0)->width == 3 && !dest.getPen(1), "pens replaced");
 
-    size_t nbuiltin = ScribbleConfig().colorSchemes().size();
-    check(nbuiltin >= 3 && dest.colorSchemes().size() == nbuiltin, "built-in color schemes");
-    xml.load_file(path.c_str());
-    check(xml.child("map").child("scheme"), "color schemes exported for editing");
+    check(ScribbleConfig().colorSchemes().empty() && dest.colorSchemes().empty(), "no built-in color schemes");
     // a config w/ its own schemes, one of which has a mistake
     ScribbleConfig custom;
     check(custom.loadConfigString("<map>"
         "<scheme name='Mine' paper='#0A141E' rule='#46283C32' pens='#505A64,#6E7882,#111,#222,#333,#444'/>"
         "<scheme name='Broken' paper='nope' pens='#000000'/></map>"), "load schemes");
-    check(custom.colorSchemes().size() == 1, "schemes from config replace built-ins; bad one not listed");
+    check(custom.colorSchemes().size() == 1, "schemes from config; bad one not listed");
     check(custom.exportFile(path.c_str()), "export w/ schemes");
     xml.load_file(path.c_str());
     check(xml.child("map").find_child_by_attribute("scheme", "name", "Broken"), "bad scheme kept in file");
@@ -1000,6 +997,69 @@ void ScribbleTest::runFileTests()
       fclose(f);
       check(!dest.importFile(other.c_str()), "other XML file refused");
     }
+  }
+
+  {
+    section = "hand-written settings files";
+    auto write = [&](const char* name, const char* text) {
+      const std::string path = dir + "/" + name;
+      FILE* f = fopen(path.c_str(), "wb");
+      if(check(f != NULL, "create file")) {
+        fputs(text, f);
+        fclose(f);
+      }
+      return path;
+    };
+
+    ScribbleConfig cfg;
+    cfg.set("autoSaveInterval", 77);
+    cfg.savePen(ScribblePen(Color::BLUE, 5), -1);
+    const std::string partial = write("partial.xml", "<map name='Partial'>"
+        "<int name='pageColor' value='#202124'/><int name='ruleColor' value='#608090B0'/></map>");
+    int res = cfg.importFile(partial.c_str());
+    check(res == (ScribbleConfig::IMPORTED | ScribbleConfig::IMPORTED_PAGE_COLORS), "only page colors imported");
+    check(Color::fromRgb(cfg.Int("pageColor")) == Color(0x20, 0x21, 0x24), "#RRGGBB page color");
+    check(Color::fromArgb(cfg.Int("ruleColor")) == Color(0x80, 0x90, 0xB0, 0x60), "#AARRGGBB rule color");
+    check(cfg.Int("autoSaveInterval") == 77 && cfg.getPen(0) && cfg.getPen(0)->width == 5, "rest unchanged");
+
+    const std::string pens = write("pens.xml", "<map><pen color='#FF0000' width='2'/>"
+        "<pen color='#7F00FF00' width='20'/><string name='savedColors' value='#FF0000,black'/></map>");
+    res = cfg.importFile(pens.c_str());
+    check(res == (ScribbleConfig::IMPORTED | ScribbleConfig::IMPORTED_PENS | ScribbleConfig::IMPORTED_PALETTE),
+        "pens and palette imported");
+    check(cfg.getPen(0) && cfg.getPen(0)->color == Color::RED && cfg.getPen(1)
+        && cfg.getPen(1)->color == Color(0, 255, 0, 0x7F), "#RRGGBB pen colors");
+    check(cfg.getPen(1) && cfg.getPen(1)->hasFlag(ScribblePen::TIP_ROUND), "pen w/o flags gets a tip");
+
+    const std::string theme = write("theme.xml", "<map>"
+        "<scheme name='Night' paper='#101010' rule='#404040' pens='#EEEEEE,#FF7B72'/></map>");
+    res = cfg.importFile(theme.c_str());
+    check(res == (ScribbleConfig::IMPORTED | ScribbleConfig::IMPORTED_PALETTE
+        | ScribbleConfig::IMPORTED_PAGE_COLORS), "color scheme alone is applied");
+    check(Color::fromRgb(cfg.Int("pageColor")) == Color(0x10, 0x10, 0x10)
+        && std::string(cfg.String("savedColors", "")) == "#FFEEEEEE,#FFFF7B72", "colors of the scheme");
+
+    section = "saved settings";
+    const std::string store = dir + "/settings/";
+    check(ScribbleConfig::savedSettings(store).empty(), "none yet");
+    check(ScribbleConfig::settingsName(partial) == "Partial", "name from file contents");
+    check(ScribbleConfig::settingsName(theme) == "theme", "name from file name");
+    check(ScribbleConfig::settingsName(dir + "/other.xml").empty(), "not a settings file");
+    check(ScribbleConfig::addSavedSettings(store, theme, "Night / <study> & \"ink\""), "add");
+    check(ScribbleConfig::addSavedSettings(store, partial, "dark paper"), "add another");
+    auto saved = ScribbleConfig::savedSettings(store);
+    check(saved.size() == 2 && saved[0].name == "dark paper" && saved[1].name == "Night / <study> & \"ink\"",
+        "listed by name");
+    check(FSPath(theme).exists() && ScribbleConfig::settingsName(theme) == "theme", "source file untouched");
+    check(ScribbleConfig::addSavedSettings(store, pens, "dark paper"), "replace");
+    saved = ScribbleConfig::savedSettings(store);
+    check(saved.size() == 2 && cfg.importFile(saved[0].path.c_str()) & ScribbleConfig::IMPORTED_PENS, "replaced");
+    check(!ScribbleConfig::addSavedSettings(store, dir + "/other.xml", "Other"), "other file not added");
+    check(!ScribbleConfig::addSavedSettings(store, theme, ""), "name required");
+    if(saved.size() == 2)
+      check(removeFile(saved[0].path) && ScribbleConfig::savedSettings(store).size() == 1, "delete");
+    for(const auto& s : ScribbleConfig::savedSettings(store))
+      removeFile(s.path);
   }
 
   d()->newDocument();
