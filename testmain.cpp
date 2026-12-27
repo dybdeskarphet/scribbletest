@@ -130,6 +130,7 @@ int main(int argc, char* argv[])
   int textEditTests = 1;  // same as redraw
   int strokeTests = 1;  // same as redraw
   int usvgTests = 1;  // same as redraw
+  bool regressOnly = false;
   // line buffered so output isn't lost (e.g. if sanitizer exits early) and stays in order w/ stderr in logs
   setvbuf(stdout, NULL, _IOLBF, 0);
   if(argc > 1 && strcmp(argv[1], "--compare") == 0)
@@ -172,6 +173,8 @@ int main(int argc, char* argv[])
       serverTests = 2;
     else if(arg == "--no-server")
       serverTests = 0;
+    else if(arg == "--regress")
+      regressOnly = true;
     else if(arg == "--files")
       fileTests = 2;
     else if(arg == "--no-files")
@@ -276,7 +279,17 @@ int main(int argc, char* argv[])
     }
     else {
       bool defaultRun = onlyTests.empty() && updateTests.empty() && !updateAll && syncServer.empty();
-      if(usvgTests == 2) {
+      if(regressOnly || (defaultRun && redraw != 2 && serverTests != 2 && fileTests != 2 && textEditTests != 2
+          && strokeTests != 2 && usvgTests != 2)) {
+        ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);
+        test.runRegressionTests();
+        printf("%s\n", test.resultStr.c_str());
+        if(test.nFailed > 0) res = 1;
+      }
+      if(regressOnly) {
+        redraw = serverTests = fileTests = textEditTests = strokeTests = usvgTests = 0;
+      }
+      else if(usvgTests == 2) {
         ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);
         test.runUsvgTests(testPath, updateAll);
         printf("%s\n", test.resultStr.c_str());
@@ -320,7 +333,7 @@ int main(int argc, char* argv[])
         test.syncBasicAuth = syncBasicAuth;
         test.runAll(syncServer);
         printf("%s\n", test.resultStr.c_str());
-        res = test.nFailed > 0 || (strict && test.nMinor > 0) ? 1 : 0;
+        if(test.nFailed > 0 || (strict && test.nMinor > 0)) res = 1;
       }
       if(serverTests == 1 && redraw != 2 && defaultRun) {
         ScribbleTest test(app->activeDoc(), app->bookmarkArea, app->scribbleMode, outPath);

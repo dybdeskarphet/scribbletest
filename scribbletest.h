@@ -24,6 +24,7 @@ public:
   void runRedrawTests();
   void runServerTests();  // whiteboard server (swbserver.cpp) - see swbservertest.cpp
   void runFileTests();  // document saving and external file changes - see filetest.cpp
+  void runRegressionTests();  // specific bugs from ROADMAP.md - see regresstest.cpp
   void runTextEditTests();  // ugui TextEdit - see textedittest.cpp
   void runStrokeTests();  // stroke builder - see strokebuildertest.cpp
   // usvg: parsing, CSS, bounds, serialization, rendering (refs in <testPath>/usvg/) - see svgtest.cpp
