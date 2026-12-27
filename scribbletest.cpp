@@ -11,6 +11,7 @@
 #include "strokebuilder.h"
 #include "scribblesync.h"
 #include "scribbleapp.h"
+#include "mainwindow.h"
 #include "scribbleinput.h"
 #include "page.h"
 #include "redrawcheck.h"
@@ -604,90 +605,210 @@ void ScribbleTest::runAll(const std::string& syncServer)
   }
 }
 
+// times the operations that matter for large documents; build w/ DEBUG=0 for meaningful numbers
 void ScribbleTest::performanceTest()
 {
+  std::string report;
+  Timestamp t0 = 0;
+  auto start = [&](){ t0 = mSecSinceEpoch(); };
+  auto stop = [&](const char* name, int steps, const std::string& note = "") {
+    int ms = int(mSecSinceEpoch() - t0);
+    report += fstring("%-32s %6d ms %6d steps %9.2f ms/step  %s\n",
+        name, ms, steps, double(ms)/steps, note.c_str());
+  };
+  // press at pos(0), move through pos(1 .. steps-1), release, drawing a frame after each event
+  auto drag = [&](int mode, int steps, std::function<Point(int)> pos) {
+    scribbleMode->setMode(mode);
+    for(int ii = 0; ii < steps; ++ii) {
+      Point p = pos(ii);
+      ie(p.x, p.y, 1, pen, ii == 0 ? press : 0);
+      drawFrame();
+    }
+    ie(0, 0, 1, pen, release);
+    drawFrame();
+  };
+  auto strokes = [&](){ return scribbleDoc->document->pages[0]->strokeCount(); };
+  auto selected = [&](){ return scribbleArea->currSelection ? scribbleArea->currSelection->count() : 0; };
+
+  scribbleDoc->newDocument();
   scribbleArea->gotoPos(0, Point(0,0));
-  scribbleMode->setMode(MODE_STROKE);
   scribbleDoc->app->setPen(ScribblePen(Color::BLACK, 1, ScribblePen::TIP_FLAT | ScribblePen::WIDTH_PR, 1.0, 2.0));
-  scribbleArea->frameCount = 0;
-  Timestamp t0 = mSecSinceEpoch();
+  drawFrame();
 
-  // calibration - allocate 64 MB to ensure buffer doesn't fit in cache
-  const int bufferSize = 8192*8192;
-  Dim* calBuffer = new Dim[8192*8192];
-  for(int ii = 0; ii < bufferSize; ++ii)
-    calBuffer[ii] = Dim(ii*4 + 5);
-  for(int ii = 0; ii < bufferSize; ++ii)
-    calBuffer[ii] = sqrt(calBuffer[bufferSize-ii-1]*2.3 + 3.4);
-  delete[] calBuffer;
-
-  Timestamp t1 = mSecSinceEpoch();
-  int calibrationTime = t1 - t0;
-  t0 = t1;
-
-  // draw many strokes
+  start();
   for(Dim y = 20; y < 800; y += 20) {
     for(Dim x = 20; x < 800; x += 20) {
-      platformProcessEvents(false);  // don't block waiting for events
+      scribbleMode->setMode(MODE_STROKE);
       s3(x, y);
-      scribbleArea->doRefresh();
+      drawFrame();
     }
   }
-  t1 = mSecSinceEpoch();
-  int drawTime = t1 - t0;
-  t0 = t1;
-  int drawFrames = scribbleArea->frameCount;
-  scribbleArea->frameCount = 0;
-  // select them all
+  stop("draw strokes", strokes(), fstring("%d strokes", strokes()));
+
+  start();
+  drag(MODE_PAN, 200, [](int ii){ return Point(400, 100 + 8*std::abs(ii % 100 - 50)); });
+  stop("pan", 200);
+  scribbleArea->cancelScrolling();  // kinetic scrolling would make later steps depend on timing
+
+  start();
+  for(int ii = 0; ii < 40; ++ii) {
+    doCommand((ii / 5) % 2 ? ID_ZOOMOUT : ID_ZOOMIN);
+    drawFrame();
+  }
+  stop("zoom", 40);
+  doCommand(ID_RESETZOOM);
+  scribbleArea->gotoPos(0, Point(0,0));
+
+  // two fingers moving apart and back together
+  start();
+  mtinput(INPUTEVENT_PRESS, 350, 400, INPUTEVENT_PRESS, 450, 400);
+  drawFrame();
+  for(int ii = 1; ii <= 100; ++ii) {
+    const Dim d = 2*(50 - std::abs(ii - 50));
+    mtinput(INPUTEVENT_MOVE, 350 - d, 400, INPUTEVENT_MOVE, 450 + d, 400);
+    drawFrame();
+  }
+  mtinput(INPUTEVENT_RELEASE, 350, 400, INPUTEVENT_RELEASE, 450, 400);
+  drawFrame();
+  stop("pinch zoom", 100);
+  scribbleArea->cancelScrolling();
+  doCommand(ID_RESETZOOM);
+  scribbleArea->gotoPos(0, Point(0,0));
+
   doCommand(ID_SELALL);
-  // move them around
-  for(int ii = 0; ii < 10; ii++) {
-    platformProcessEvents(false);  // don't block waiting for events
-    s3(400, 400);
-    scribbleArea->doRefresh();
-  }
-  t1 = mSecSinceEpoch();
-  int moveTime = t1 - t0;
-  t0 = t1;
-  int moveFrames = scribbleArea->frameCount;
-  scribbleArea->frameCount = 0;
-  // scroll up and down a bunch
-  scribbleMode->setMode(MODE_PAN);
-  ie(400, 800, 0, pen, press);
-  for(int ii = 0; ii < 2000; ii++) {
-    // cleverly generate a triangle wave
-    platformProcessEvents(false);  // don't block waiting for events
-    ie(400, 16*ABS((ii % 100) - 50), 0, pen);
-    scribbleArea->doRefresh();
-  }
-  platformProcessEvents(false);  // don't block waiting for events
-  ie(0, 0, 1, pen, release);
-  scribbleArea->doRefresh();
-  platformProcessEvents(false);  // don't block waiting for events
-  t1 = mSecSinceEpoch();
-  int panTime = t1 - t0;
-  t0 = t1;
-  int panFrames = scribbleArea->frameCount;
+  drawFrame();
+  const int nsel = selected();
+  start();
+  drag(MODE_STROKE, 30, [](int ii){ return Point(400 + 2*ii, 400 + 2*ii); });
+  stop("drag selection", 30, fstring("%d selected", nsel));
+  scribbleArea->clearSelection();
+  int before = strokes();
+  start();
+  drag(MODE_ERASESTROKE, 200, [](int ii){ return Point(20 + 4*ii, 20 + 4*ii); });
+  stop("stroke eraser", 200, fstring("%d strokes erased", before - strokes()));
+  doCommand(ID_UNDO);
 
-  // save, then load file
-  std::string outfile = outPath + "/perftest.html";
-  scribbleDoc->cfg->set("singleFile", true);
-  scribbleDoc->saveDocument(outfile.c_str());
-  t1 = mSecSinceEpoch();
-  int saveTime = t1 - t0;
-  t0 = t1;
+  before = strokes();
+  start();
+  drag(MODE_ERASEFREE, 200, [](int ii){ return Point(20 + 4*ii, 800 - 4*ii); });
+  stop("free eraser", 200, fstring("%d strokes added", strokes() - before));
+  doCommand(ID_UNDO);
+
+  start();
+  drag(MODE_SELECTLASSO, 400, [](int ii){
+    Dim a = 2*3.14159265*ii/400;
+    return Point(400 + 300*cos(a), 400 + 300*sin(a));
+  });
+  stop("lasso", 400, fstring("%d selected", selected()));
+  scribbleArea->clearSelection();
+
+  doCommand(ID_SELALL);
+  int ndel = selected();
+  start();
+  doCommand(ID_DELSEL);
+  drawFrame();
+  stop("delete all", 1, fstring("%d strokes", ndel));
+  start();
+  doCommand(ID_UNDO);
+  drawFrame();
+  stop("undo delete", 1);
+  scribbleArea->clearSelection();
+
+  start();
+  drag(MODE_STROKE, 4000, [](int ii){ return Point(100 + (ii % 500), 100 + 0.1*ii + 20*(ii % 2)); });
+  stop("long stroke", 4000);
+
+  // one very dense page
+  scribbleDoc->newDocument();
+  scribbleDoc->startAction(0);
+  for(int ii = 0; ii < 20000; ++ii) {
+    Point p(20 + 4*(ii % 180), 20 + 8*(ii/180));
+    SvgPath* node = new SvgPath(Path2D().addLine(p, p + Point(3, 6)));
+    node->setAttr<color_t>("fill", Color::NONE);
+    setSvgStrokeColor(node, Color::BLACK);
+    node->setAttr<float>("stroke-width", 1.0f);
+    scribbleDoc->document->pages[0]->addStroke(new Element(node));
+  }
+  scribbleDoc->endAction();
+  drawFrame();
+  start();
+  drag(MODE_ERASESTROKE, 100, [](int ii){ return Point(20 + 4*ii, 20 + 4*ii); });
+  stop("stroke eraser, 20k strokes", 100);
+  doCommand(ID_SELALL);
+  ndel = selected();
+  start();
+  doCommand(ID_DELSEL);
+  drawFrame();
+  stop("delete all, 20k strokes", 1, fstring("%d strokes", ndel));
+  start();
+  doCommand(ID_UNDO);
+  drawFrame();
+  stop("undo delete, 20k strokes", 1);
+  scribbleArea->clearSelection();
+
+  // many pages
+  scribbleDoc->newDocument();
+  for(int pg = 0; pg < 200; ++pg) {
+    if(pg > 0)
+      scribbleDoc->newPage();
+    Page* page = scribbleDoc->document->pages[pg];
+    page->ensureLoaded();
+    scribbleDoc->startAction(pg);
+    for(int ii = 0; ii < 100; ++ii) {
+      Path2D path;
+      path.moveTo(Point(20 + 7*ii, 20));
+      for(int jj = 1; jj < 50; ++jj)
+        path.lineTo(Point(20 + 7*ii + (jj % 3), 20 + 10*jj));
+      SvgPath* node = new SvgPath(path);
+      node->setAttr<color_t>("fill", Color::NONE);
+      setSvgStrokeColor(node, Color::BLACK);
+      node->setAttr<float>("stroke-width", 2.0f);
+      page->addStroke(new Element(node));
+    }
+    scribbleDoc->endAction();
+  }
+  const std::string outfile = outPath + "/perftest.svgz";
+  start();
+  scribbleDoc->saveDocument(outfile.c_str(), Document::SAVE_FORCE);
+  stop("save 200 pages", 1, fstring("%d bytes", int(getFileSize(outfile))));
+
+  Page* first = scribbleDoc->document->pages[0];
+  scribbleDoc->startAction(0);
+  first->addStroke(new Element(new SvgPath(Path2D().addLine(Point(0, 0), Point(10, 10)))));
+  scribbleDoc->endAction();
+  start();
+  scribbleDoc->saveDocument(outfile.c_str(), Document::SAVE_FORCE);
+  stop("save after edit on page 1", 1);
+
+  // bookmarks panel w/ one bookmark per page; a full redraw of the panel as for each step when scrolling it
+  for(Page* page : scribbleDoc->document->pages) {
+    (*page->children().begin())->node->addClass("bookmark");
+    page->numBookmarks = 1;  // saved in document, so normally known w/o drawing the panel
+  }
+  ScribbleApp::win->toggleBookmarks();
+  drawFrame();
+  // scrolled to the end, so that all pages have to be processed
+  bookmarkArea->setCornerPos(Point(0, 1E6));
+  drawFrame();
+  start();
+  for(int ii = 0; ii < 100; ++ii) {
+    bookmarkArea->repaintBookmarks();
+    drawFrame();
+  }
+  int nbkmks = 0;
+  for(Page* page : scribbleDoc->document->pages)
+    nbkmks += std::max(0, page->numBookmarks);  // counted by the panel when it draws
+  stop("bookmarks panel, 200 pages", 100, fstring("%d bookmarks", nbkmks));
+  ScribbleApp::win->toggleBookmarks();
+  drawFrame();
+
+  start();
   scribbleDoc->openDocument(outfile.c_str());
-  t1 = mSecSinceEpoch();
-  int loadTime = t1 - t0;
-  t0 = t1;
-  int fileSize = getFileSize(outfile);
-  scribbleDoc->document->deleteFiles();   //remove(outfile.c_str());
+  drawFrame();
+  stop("open 200 pages", 1);
+  scribbleDoc->document->deleteFiles();
 
-  resultStr = fstring(
-      "Calibration: %d ms\nDraw: %d frames in %d ms (%f FPS)\nMove: %d frames in %d ms (%f FPS)\nPan: %d frames in %d ms (%f FPS)"
-      "\nSave: %d bytes in %d ms\nLoad: %d ms", calibrationTime,
-      drawFrames, drawTime, (drawFrames*1000.0)/drawTime, moveFrames, moveTime, (moveFrames*1000.0)/moveTime,
-      panFrames, panTime, (panFrames*1000.0)/panTime, fileSize, saveTime, loadTime);
+  resultStr = report;
 }
 
 // long stroke
