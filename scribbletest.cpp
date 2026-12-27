@@ -2,6 +2,7 @@
 #include <fstream>
 #include <thread>
 #include <functional>
+#include <regex>
 
 #include "ugui/svggui_platform.h"
 #include "usvg/svgparser.h"
@@ -166,7 +167,12 @@ void ScribbleTest::syncSlaveMsg(std::string msg, int level)
   // compare output to reference; tests of one-file-per-page must handle the svg files themselves
   DocCompareParams params;
   params.svgOnly = true;
-  DocCompareResult res = compareDocs(readFile(reffile.c_str()), readFile(outfile.c_str()), params);
+  // bookmark ids are random, and syncing also uses random numbers, so ignore them here (they're checked by the
+  //  non-sync version of the test)
+  auto content = [](const std::string& file){
+    return std::regex_replace(readFile(file.c_str()), std::regex("b-[A-Za-z0-9]{10}"), "b-id");
+  };
+  DocCompareResult res = compareDocs(content(reffile), content(outfile), params);
   if(res.verdict == DocCompareResult::PASS)
     scribbleDoc->document->deleteFiles();  //remove(outfile.c_str());
   else if(res.verdict == DocCompareResult::MINOR) {
